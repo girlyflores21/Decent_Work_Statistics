@@ -1,13 +1,23 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.svm import SVC
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    roc_auc_score,
+    roc_curve,
+    confusion_matrix,
+    ConfusionMatrixDisplay
+)
 
 st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
 st.title("📊 Decent Work Statistics Analytics Suite")
@@ -95,16 +105,52 @@ with tab3:
     }
 
     results = []
+    roc_data = {}
+    predictions_store = {}
+
     for name, m in models.items():
         m.fit(X_train_s, y_train)
         preds = m.predict(X_test_s)
         probs = m.predict_proba(X_test_s)[:, 1]
+        auc = roc_auc_score(y_test, probs)
+
         results.append({
             "Model": name,
             "Accuracy": round(accuracy_score(y_test, preds), 4),
             "Precision": round(precision_score(y_test, preds, zero_division=0), 4),
             "Recall": round(recall_score(y_test, preds, zero_division=0), 4),
             "F1-Score": round(f1_score(y_test, preds, zero_division=0), 4),
-            "ROC-AUC": round(roc_auc_score(y_test, probs), 4)
+            "ROC-AUC": round(auc, 4)
         })
+
+        fpr, tpr, _ = roc_curve(y_test, probs)
+        roc_data[name] = (fpr, tpr, auc)
+        predictions_store[name] = preds
+
     st.dataframe(pd.DataFrame(results), use_container_width=True)
+
+    st.divider()
+    col_roc, col_cm = st.columns(2)
+
+    with col_roc:
+        st.subheader("ROC Curve Comparison")
+        fig_roc, ax_roc = plt.subplots(figsize=(6, 4.5))
+        for name, (fpr, tpr, auc) in roc_data.items():
+            ax_roc.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {auc:.3f})")
+        ax_roc.plot([0, 1], [0, 1], linestyle="--", color="gray", lw=1.2, label="Random Guess (AUC = 0.500)")
+        ax_roc.set_xlabel("False Positive Rate (1 - Specificity)")
+        ax_roc.set_ylabel("True Positive Rate (Sensitivity)")
+        ax_roc.set_title("Receiver Operating Characteristic (ROC)")
+        ax_roc.legend(loc="lower right", fontsize="small")
+        ax_roc.grid(alpha=0.3)
+        st.pyplot(fig_roc)
+
+    with col_cm:
+        st.subheader("Confusion Matrix")
+        selected_model = st.selectbox("Select Model for Matrix", list(models.keys()))
+        cm = confusion_matrix(y_test, predictions_store[selected_model])
+        fig_cm, ax_cm = plt.subplots(figsize=(6, 4.5))
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Standard Wage (0)", "High Wage (1)"])
+        disp.plot(ax=ax_cm, cmap="Blues", colorbar=False)
+        ax_cm.set_title(f"Confusion Matrix — {selected_model}")
+        st.pyplot(fig_cm)
