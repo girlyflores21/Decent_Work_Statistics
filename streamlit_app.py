@@ -16,12 +16,16 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
     confusion_matrix,
-    ConfusionMatrixDisplay
+    ConfusionMatrixDisplay,
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
 )
 
 st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
 st.title("📊 Decent Work Statistics Analytics Suite")
 st.markdown("Interactive Descriptive, Predictive & Classification Modeling Dashboard")
+
 
 @st.cache_data
 def load_data():
@@ -45,112 +49,258 @@ def load_data():
                 "Avg_Weekly_Hours": hours,
                 "Avg_Monthly_Wage": wage,
                 "Informal_Employment_Pct": informal,
-                "Social_Security_Coverage": social_sec
+                "Social_Security_Coverage": social_sec,
             })
     return pd.DataFrame(rows)
 
-uploaded = st.sidebar.file_uploader("Upload Custom CSV (optional)", type=["csv"])
-df = pd.read_csv(uploaded) if uploaded else load_data()
 
-tab1, tab2, tab3 = st.tabs(["📈 Descriptive Analytics", "🔮 Predictive Regression", "🤖 Model Comparison"])
+def run_classification_benchmark(dataframe, threshold):
+    y_cls = (dataframe["Avg_Monthly_Wage"] >= threshold).astype(int)
+    feature_cols = [
+        "Region",
+        "Year",
+        "Employment_Rate",
+        "Avg_Weekly_Hours",
+        "Informal_Employment_Pct",
+        "Social_Security_Coverage",
+    ]
+    X_cls = dataframe[feature_cols]
 
-with tab1:
-    regions = st.multiselect("Filter Regions", sorted(df["Region"].unique()), default=sorted(df["Region"].unique()))
-    filtered = df[df["Region"].isin(regions)]
+    can_stratify = y_cls.nunique() > 1 and y_cls.value_counts().min() >= 2
+    X_train, X_test, y_train, y_test = train_test_split(
+        X_cls,
+        y_cls,
+        test_size=0.25,
+        random_state=42,
+        stratify=y_cls if can_stratify else None,
+    )
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Mean Monthly Wage", f"₱{filtered['Avg_Monthly_Wage'].mean():,.2f}")
-    c2.metric("Mean Employment Rate", f"{filtered['Employment_Rate'].mean():.2f}%")
-    c3.metric("Mean Weekly Hours", f"{filtered['Avg_Weekly_Hours'].mean():.1f} hrs")
-    c4.metric("Social Security Coverage", f"{filtered['Social_Security_Coverage'].mean():.1f}%")
-
-    st.subheader("Regional Trends Over Time")
-    metric_choice = st.selectbox("Select Indicator", [c for c in df.columns if c not in ["Region", "Year"]])
-    pivot_df = filtered.pivot(index="Year", columns="Region", values=metric_choice)
-    st.line_chart(pivot_df)
-    st.dataframe(filtered, use_container_width=True)
-
-with tab2:
-    st.subheader("Linear Regression Forecast (Monthly Wage)")
-    features = ["Region", "Year", "Employment_Rate", "Avg_Weekly_Hours", "Social_Security_Coverage"]
-    X = df[features]
-    y = df["Avg_Monthly_Wage"]
-    reg = LinearRegression().fit(X, y)
-    st.write(f"**Model R² Score:** `{reg.score(X, y):.4f}`")
-
-    col_a, col_b, col_c = st.columns(3)
-    in_reg = col_a.slider("Region", 1, 5, 3)
-    in_yr = col_b.slider("Year", 1, 40, 32)
-    in_hrs = col_c.slider("Weekly Hours", 30.0, 55.0, 40.0)
-    pred_wage = reg.predict([[in_reg, in_yr, df["Employment_Rate"].mean(), in_hrs, df["Social_Security_Coverage"].mean()]])[0]
-    st.success(f"Predicted Average Monthly Wage: **₱{pred_wage:,.2f}**")
-
-with tab3:
-    st.subheader("High Decent-Work Classification Benchmark")
-    threshold = st.slider("High-Wage Classification Threshold (₱)", 20000, 38000, 29000, step=500)
-    y_cls = (df["Avg_Monthly_Wage"] >= threshold).astype(int)
-    X_cls = df[["Region", "Year", "Employment_Rate", "Avg_Weekly_Hours", "Informal_Employment_Pct", "Social_Security_Coverage"]]
-
-    X_train, X_test, y_train, y_test = train_test_split(X_cls, y_cls, test_size=0.25, random_state=42, stratify=y_cls)
     scaler = StandardScaler()
     X_train_s = scaler.fit_transform(X_train)
     X_test_s = scaler.transform(X_test)
 
     models = {
-        "Logistic Regression": LogisticRegression(),
+        "Logistic Regression": LogisticRegression(max_iter=1000),
         "Random Forest": RandomForestClassifier(random_state=42),
         "Gradient Boosting": GradientBoostingClassifier(random_state=42),
         "SVM (RBF)": SVC(probability=True, random_state=42),
-        "KNN": KNeighborsClassifier()
+        "KNN": KNeighborsClassifier(),
     }
 
     results = []
     roc_data = {}
     predictions_store = {}
+    has_two_classes = y_test.nunique() > 1
 
     for name, m in models.items():
         m.fit(X_train_s, y_train)
         preds = m.predict(X_test_s)
         probs = m.predict_proba(X_test_s)[:, 1]
-        auc = roc_auc_score(y_test, probs)
 
+        auc_val = round(roc_auc_score(y_test, probs), 4) if has_two_classes else None
         results.append({
             "Model": name,
             "Accuracy": round(accuracy_score(y_test, preds), 4),
             "Precision": round(precision_score(y_test, preds, zero_division=0), 4),
             "Recall": round(recall_score(y_test, preds, zero_division=0), 4),
             "F1-Score": round(f1_score(y_test, preds, zero_division=0), 4),
-            "ROC-AUC": round(auc, 4)
+            "ROC-AUC": auc_val if auc_val is not None else "N/A",
         })
 
-        fpr, tpr, _ = roc_curve(y_test, probs)
-        roc_data[name] = (fpr, tpr, auc)
+        if has_two_classes:
+            fpr, tpr, _ = roc_curve(y_test, probs)
+            roc_data[name] = (fpr, tpr, auc_val)
+
         predictions_store[name] = preds
 
-    st.dataframe(pd.DataFrame(results), use_container_width=True)
+    return pd.DataFrame(results), roc_data, predictions_store, y_test, has_two_classes
+
+
+uploaded = st.sidebar.file_uploader("Upload Custom CSV (optional)", type=["csv"])
+df = pd.read_csv(uploaded) if uploaded else load_data()
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "📈 Descriptive Analytics",
+    "🔮 Predictive Regression",
+    "🤖 Model Comparison",
+    "📉 ROC Curve",
+])
+
+# ---------------------------------------------------------
+# TAB 1: DESCRIPTIVE ANALYTICS
+# ---------------------------------------------------------
+with tab1:
+    regions = st.multiselect(
+        "Filter Regions",
+        sorted(df["Region"].unique()),
+        default=sorted(df["Region"].unique()),
+    )
+    filtered = df[df["Region"].isin(regions)] if regions else df.iloc[0:0]
+
+    if filtered.empty:
+        st.warning("Please select at least one region to display analytics.")
+    else:
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Mean Monthly Wage", f"₱{filtered['Avg_Monthly_Wage'].mean():,.2f}")
+        c2.metric("Mean Employment Rate", f"{filtered['Employment_Rate'].mean():.2f}%")
+        c3.metric("Mean Weekly Hours", f"{filtered['Avg_Weekly_Hours'].mean():.1f} hrs")
+        c4.metric("Social Security Coverage", f"{filtered['Social_Security_Coverage'].mean():.1f}%")
+
+        st.subheader("Regional Trends Over Time")
+        metric_choice = st.selectbox(
+            "Select Indicator",
+            [c for c in df.columns if c not in ["Region", "Year"]],
+        )
+        pivot_df = filtered.pivot_table(index="Year", columns="Region", values=metric_choice, aggfunc="mean")
+        st.line_chart(pivot_df)
+        st.dataframe(filtered, use_container_width=True)
+
+# ---------------------------------------------------------
+# TAB 2: PREDICTIVE REGRESSION
+# ---------------------------------------------------------
+with tab2:
+    st.subheader("Linear Regression Forecast (Monthly Wage)")
+    features = ["Region", "Year", "Employment_Rate", "Avg_Weekly_Hours", "Social_Security_Coverage"]
+    X = df[features]
+    y = df["Avg_Monthly_Wage"]
+
+    if len(df) >= 5:
+        X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42)
+        eval_model = LinearRegression().fit(X_tr, y_tr)
+        y_te_pred = eval_model.predict(X_te)
+        r2_val = r2_score(y_te, y_te_pred)
+        mae_val = mean_absolute_error(y_te, y_te_pred)
+        rmse_val = float(np.sqrt(mean_squared_error(y_te, y_te_pred)))
+    else:
+        r2_val, mae_val, rmse_val = 0.0, 0.0, 0.0
+
+    # Fit on full dataset for forecasting
+    reg = LinearRegression().fit(X, y)
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Test R² Score", f"{r2_val:.4f}")
+    m2.metric("Test MAE", f"₱{mae_val:,.2f}")
+    m3.metric("Test RMSE", f"₱{rmse_val:,.2f}")
+
+    min_reg = int(df["Region"].min())
+    max_reg = int(df["Region"].max())
+    default_reg = min(max(3, min_reg), max_reg)
+
+    min_yr = int(df["Year"].min())
+    max_yr = max(int(df["Year"].max()), 40)
+    default_yr = min(max(32, min_yr), max_yr)
+
+    col_a, col_b, col_c = st.columns(3)
+    if min_reg < max_reg:
+        in_reg = col_a.slider("Region", min_reg, max_reg, default_reg)
+    else:
+        in_reg = min_reg
+        col_a.info(f"Region: {in_reg}")
+
+    in_yr = col_b.slider("Year", min_yr, max_yr, default_yr)
+    in_hrs = col_c.slider("Weekly Hours", 30.0, 55.0, 40.0)
+
+    input_row = pd.DataFrame([{
+        "Region": in_reg,
+        "Year": in_yr,
+        "Employment_Rate": df["Employment_Rate"].mean(),
+        "Avg_Weekly_Hours": in_hrs,
+        "Social_Security_Coverage": df["Social_Security_Coverage"].mean(),
+    }])
+    pred_wage = float(reg.predict(input_row)[0])
+    st.success(f"Predicted Average Monthly Wage: **₱{pred_wage:,.2f}**")
+
+    st.subheader("Wage Trajectory Forecast Across Years")
+    traj_years = list(range(min_yr, max_yr + 1))
+    traj_df = pd.DataFrame({
+        "Region": [in_reg] * len(traj_years),
+        "Year": traj_years,
+        "Employment_Rate": [df["Employment_Rate"].mean()] * len(traj_years),
+        "Avg_Weekly_Hours": [in_hrs] * len(traj_years),
+        "Social_Security_Coverage": [df["Social_Security_Coverage"].mean()] * len(traj_years),
+    })
+    traj_df["Predicted_Wage"] = reg.predict(traj_df)
+
+    fig_reg, ax_reg = plt.subplots(figsize=(8, 3.8))
+    ax_reg.plot(traj_df["Year"], traj_df["Predicted_Wage"], lw=2, label=f"Predicted Wage (Region {in_reg}, {in_hrs:.1f} hrs/wk)")
+    ax_reg.scatter([in_yr], [pred_wage], zorder=5, label=f"Selected Year {in_yr}: ₱{pred_wage:,.0f}")
+    ax_reg.set_xlabel("Year")
+    ax_reg.set_ylabel("Monthly Wage (₱)")
+    ax_reg.set_title("Linear Regression Wage Forecast")
+    ax_reg.legend(fontsize="small")
+    ax_reg.grid(alpha=0.3)
+    st.pyplot(fig_reg)
+
+# ---------------------------------------------------------
+# TAB 3: MODEL COMPARISON
+# ---------------------------------------------------------
+with tab3:
+    st.subheader("High Decent-Work Classification Benchmark")
+    min_w = int(df["Avg_Monthly_Wage"].min())
+    max_w = int(df["Avg_Monthly_Wage"].max())
+    default_t = min(max(29000, min_w), max_w)
+
+    if min_w < max_w:
+        threshold = st.slider("High-Wage Classification Threshold (₱)", min_w, max_w, default_t, step=500)
+    else:
+        threshold = min_w
+        st.info(f"Wage Threshold: ₱{threshold:,}")
+
+    results_df, _, predictions_store, y_test_cls, _ = run_classification_benchmark(df, threshold)
+    st.dataframe(results_df, use_container_width=True)
 
     st.divider()
-    col_roc, col_cm = st.columns(2)
+    st.subheader("Confusion Matrix")
+    selected_model = st.selectbox("Select Model for Confusion Matrix", list(predictions_store.keys()), key="cm_model")
+    cm = confusion_matrix(y_test_cls, predictions_store[selected_model], labels=[0, 1])
+    fig_cm, ax_cm = plt.subplots(figsize=(5.5, 4))
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Standard Wage (0)", "High Wage (1)"])
+    disp.plot(ax=ax_cm, cmap="Blues", colorbar=False)
+    ax_cm.set_title(f"Confusion Matrix — {selected_model}")
+    st.pyplot(fig_cm)
 
-    with col_roc:
-        st.subheader("ROC Curve Comparison")
-        fig_roc, ax_roc = plt.subplots(figsize=(6, 4.5))
-        for name, (fpr, tpr, auc) in roc_data.items():
-            ax_roc.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {auc:.3f})")
-        ax_roc.plot([0, 1], [0, 1], linestyle="--", color="gray", lw=1.2, label="Random Guess (AUC = 0.500)")
-        ax_roc.set_xlabel("False Positive Rate (1 - Specificity)")
-        ax_roc.set_ylabel("True Positive Rate (Sensitivity)")
-        ax_roc.set_title("Receiver Operating Characteristic (ROC)")
-        ax_roc.legend(loc="lower right", fontsize="small")
-        ax_roc.grid(alpha=0.3)
-        st.pyplot(fig_roc)
+# ---------------------------------------------------------
+# TAB 4: SEPARATE ROC CURVE VIEW
+# ---------------------------------------------------------
+with tab4:
+    st.subheader("ROC Curve Comparison")
+    st.markdown("Dedicated ROC Curve view for the high-wage classification models.")
 
-    with col_cm:
-        st.subheader("Confusion Matrix")
-        selected_model = st.selectbox("Select Model for Matrix", list(models.keys()))
-        cm = confusion_matrix(y_test, predictions_store[selected_model])
-        fig_cm, ax_cm = plt.subplots(figsize=(6, 4.5))
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Standard Wage (0)", "High Wage (1)"])
-        disp.plot(ax=ax_cm, cmap="Blues", colorbar=False)
-        ax_cm.set_title(f"Confusion Matrix — {selected_model}")
-        st.pyplot(fig_cm)
+    if min_w < max_w:
+        roc_threshold = st.slider(
+            "Classification Threshold for ROC Curve (₱)",
+            min_w,
+            max_w,
+            default_t,
+            step=500,
+            key="roc_threshold_slider",
+        )
+    else:
+        roc_threshold = min_w
+
+    _, roc_data, _, _, has_two_classes = run_classification_benchmark(df, roc_threshold)
+
+    if not has_two_classes or not roc_data:
+        st.warning("Both classes (0 and 1) must be present in the test split to compute ROC curves. Try adjusting the wage threshold.")
+    else:
+        selected_roc_models = st.multiselect(
+            "Select Models to Plot on ROC Curve",
+            list(roc_data.keys()),
+            default=list(roc_data.keys()),
+            key="roc_models_select",
+        )
+
+        if not selected_roc_models:
+            st.info("Select at least one model above to view its ROC curve.")
+        else:
+            fig_roc, ax_roc = plt.subplots(figsize=(7.5, 4.8))
+            for name in selected_roc_models:
+                fpr, tpr, auc_val = roc_data[name]
+                ax_roc.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {auc_val:.3f})")
+            ax_roc.plot([0, 1], [0, 1], linestyle="--", color="gray", lw=1.2, label="Random Guess (AUC = 0.500)")
+            ax_roc.set_xlabel("False Positive Rate (1 - Specificity)")
+            ax_roc.set_ylabel("True Positive Rate (Sensitivity)")
+            ax_roc.set_title("Receiver Operating Characteristic (ROC) Curve")
+            ax_roc.legend(loc="lower right", fontsize="small")
+            ax_roc.grid(alpha=0.3)
+            st.pyplot(fig_roc)
