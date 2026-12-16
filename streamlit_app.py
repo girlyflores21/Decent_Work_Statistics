@@ -23,13 +23,14 @@ from sklearn.metrics import (
 )
 
 # Color palette constants shared across banner, cards, and charts
-BG_COLOR = "#F4F7F9"
+BG_COLOR = "#F5F4FB"
 SURFACE_COLOR = "#FFFFFF"
-SLATE_DARK = "#0F172A"
-TEAL_ACCENT = "#0D9488"
-TEAL_LIGHT = "#5EEAD4"
-TEXT_DARK = "#1E293B"
-TEXT_MUTED = "#475569"
+INDIGO_DARK = "#1E1B4B"
+INDIGO_ACCENT = "#4F46E5"
+CORAL_ACCENT = "#F97316"
+CORAL_LIGHT = "#FDBA74"
+TEXT_DARK = "#1E1B4B"
+TEXT_MUTED = "#4C4978"
 
 st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
 
@@ -41,17 +42,17 @@ st.markdown(
             color: {TEXT_DARK};
         }}
         [data-testid="stSidebar"] {{
-            background-color: {SLATE_DARK};
+            background-color: {INDIGO_DARK};
         }}
         [data-testid="stSidebar"] * {{
             color: #F8FAFC;
         }}
         .dashboard-header {{
-            background: linear-gradient(120deg, {SLATE_DARK} 0%, #1E293B 58%, {TEAL_ACCENT} 100%);
+            background: linear-gradient(120deg, {INDIGO_DARK} 0%, {INDIGO_ACCENT} 62%, {CORAL_ACCENT} 100%);
             padding: 24px 28px;
             border-radius: 14px;
-            border-left: 6px solid {TEAL_LIGHT};
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+            border-left: 6px solid {CORAL_LIGHT};
+            box-shadow: 0 4px 14px rgba(30, 27, 75, 0.14);
             margin-bottom: 18px;
         }}
         .dashboard-header h1 {{
@@ -63,15 +64,15 @@ st.markdown(
         .dashboard-header .subtitle {{
             margin: 6px 0 14px 0;
             font-size: 0.98rem;
-            color: #CBD5E1;
+            color: #E0E7FF;
         }}
         .dataset-name-box {{
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background-color: rgba(13, 148, 136, 0.28);
-            border: 1px solid {TEAL_LIGHT};
-            color: #E6FFFA;
+            background-color: rgba(249, 115, 22, 0.22);
+            border: 1px solid {CORAL_LIGHT};
+            color: #FFF7ED;
             padding: 6px 14px;
             border-radius: 999px;
             font-size: 0.9rem;
@@ -81,8 +82,8 @@ st.markdown(
             background-color: {SURFACE_COLOR};
             padding: 14px 18px;
             border-radius: 12px;
-            border-top: 3px solid {TEAL_ACCENT};
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            border-top: 3px solid {INDIGO_ACCENT};
+            box-shadow: 0 2px 8px rgba(30, 27, 75, 0.06);
         }}
         .stTabs [data-baseweb="tab-list"] {{
             gap: 8px;
@@ -95,7 +96,7 @@ st.markdown(
             font-weight: 600;
         }}
         .stTabs [aria-selected="true"] {{
-            background-color: {TEAL_ACCENT} !important;
+            background-color: {INDIGO_ACCENT} !important;
             color: #FFFFFF !important;
         }}
     </style>
@@ -312,15 +313,15 @@ with tab2:
 
     fig_reg, ax_reg = plt.subplots(figsize=(8, 3.8))
     fig_reg.patch.set_facecolor(SURFACE_COLOR)
-    ax_reg.set_facecolor("#F8FAFC")
+    ax_reg.set_facecolor("#FAF9FF")
     ax_reg.plot(
         traj_df["Year"],
         traj_df["Predicted_Wage"],
         lw=2,
-        color=TEAL_ACCENT,
+        color=INDIGO_ACCENT,
         label=f"Predicted Wage (Region {in_reg}, {in_hrs:.1f} hrs/wk)",
     )
-    ax_reg.scatter([in_yr], [pred_wage], zorder=5, color=SLATE_DARK, label=f"Selected Year {in_yr}: ₱{pred_wage:,.0f}")
+    ax_reg.scatter([in_yr], [pred_wage], zorder=5, color=CORAL_ACCENT, label=f"Selected Year {in_yr}: ₱{pred_wage:,.0f}")
     ax_reg.set_xlabel("Year")
     ax_reg.set_ylabel("Monthly Wage (₱)")
     ax_reg.set_title("Linear Regression Wage Forecast")
@@ -353,7 +354,7 @@ with tab3:
     fig_cm, ax_cm = plt.subplots(figsize=(5.5, 4))
     fig_cm.patch.set_facecolor(SURFACE_COLOR)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Standard Wage (0)", "High Wage (1)"])
-    disp.plot(ax=ax_cm, cmap="Blues", colorbar=False)
+    disp.plot(ax=ax_cm, cmap="Purples", colorbar=False)
     ax_cm.set_title(f"Confusion Matrix — {selected_model}")
     st.pyplot(fig_cm)
 
@@ -393,8 +394,8 @@ with tab4:
         else:
             fig_roc, ax_roc = plt.subplots(figsize=(7.5, 4.8))
             fig_roc.patch.set_facecolor(SURFACE_COLOR)
-            ax_roc.set_facecolor("#F8FAFC")
-            roc_colors = [TEAL_ACCENT, SLATE_DARK, "#2563EB", "#D97706", "#7C3AED"]
+            ax_roc.set_facecolor("#FAF9FF")
+            roc_colors = [INDIGO_ACCENT, CORAL_ACCENT, "#0EA5E9", "#10B981", "#E11D48"]
             for idx, name in enumerate(selected_roc_models):
                 fpr, tpr, auc_val = roc_data[name]
                 ax_roc.plot(
