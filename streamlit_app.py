@@ -23,6 +23,27 @@ from sklearn.metrics import (
 )
 
 st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
+
+st.markdown(
+    """
+    <style>
+        .dataset-badge {
+            display: inline-block;
+            background-color: #FFF1F2;
+            color: #BE123C;
+            border: 1px solid #FECDD3;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            margin-top: 4px;
+            margin-bottom: 12px;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("📊 Decent Work Statistics Analytics Suite")
 st.markdown("Interactive Descriptive, Predictive & Classification Modeling Dashboard")
 
@@ -118,6 +139,12 @@ def run_classification_benchmark(dataframe, threshold):
 
 uploaded = st.sidebar.file_uploader("Upload Custom CSV (optional)", type=["csv"])
 df = pd.read_csv(uploaded) if uploaded else load_data()
+dataset_name = uploaded.name if uploaded else "Decent Work Statistics Dataset"
+
+st.markdown(
+    f'<div class="dataset-badge">Dataset: {dataset_name}</div>',
+    unsafe_allow_html=True,
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "📈 Descriptive Analytics",
