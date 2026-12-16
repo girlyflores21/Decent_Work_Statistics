@@ -22,9 +22,86 @@ from sklearn.metrics import (
     r2_score,
 )
 
+# Color palette constants shared across banner, cards, and charts
+BG_COLOR = "#F4F7F9"
+SURFACE_COLOR = "#FFFFFF"
+SLATE_DARK = "#0F172A"
+TEAL_ACCENT = "#0D9488"
+TEAL_LIGHT = "#5EEAD4"
+TEXT_DARK = "#1E293B"
+TEXT_MUTED = "#475569"
+
 st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
-st.title("📊 Decent Work Statistics Analytics Suite")
-st.markdown("Interactive Descriptive, Predictive & Classification Modeling Dashboard")
+
+st.markdown(
+    f"""
+    <style>
+        .stApp {{
+            background-color: {BG_COLOR};
+            color: {TEXT_DARK};
+        }}
+        [data-testid="stSidebar"] {{
+            background-color: {SLATE_DARK};
+        }}
+        [data-testid="stSidebar"] * {{
+            color: #F8FAFC;
+        }}
+        .dashboard-header {{
+            background: linear-gradient(120deg, {SLATE_DARK} 0%, #1E293B 58%, {TEAL_ACCENT} 100%);
+            padding: 24px 28px;
+            border-radius: 14px;
+            border-left: 6px solid {TEAL_LIGHT};
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+            margin-bottom: 18px;
+        }}
+        .dashboard-header h1 {{
+            margin: 0;
+            font-size: 1.95rem;
+            font-weight: 700;
+            color: #FFFFFF;
+        }}
+        .dashboard-header .subtitle {{
+            margin: 6px 0 14px 0;
+            font-size: 0.98rem;
+            color: #CBD5E1;
+        }}
+        .dataset-name-box {{
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background-color: rgba(13, 148, 136, 0.28);
+            border: 1px solid {TEAL_LIGHT};
+            color: #E6FFFA;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }}
+        div[data-testid="stMetric"] {{
+            background-color: {SURFACE_COLOR};
+            padding: 14px 18px;
+            border-radius: 12px;
+            border-top: 3px solid {TEAL_ACCENT};
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }}
+        .stTabs [data-baseweb="tab-list"] {{
+            gap: 8px;
+        }}
+        .stTabs [data-baseweb="tab"] {{
+            background-color: {SURFACE_COLOR};
+            border-radius: 8px 8px 0 0;
+            padding: 8px 16px;
+            color: {TEXT_MUTED};
+            font-weight: 600;
+        }}
+        .stTabs [aria-selected="true"] {{
+            background-color: {TEAL_ACCENT} !important;
+            color: #FFFFFF !important;
+        }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 @st.cache_data
@@ -118,6 +195,18 @@ def run_classification_benchmark(dataframe, threshold):
 
 uploaded = st.sidebar.file_uploader("Upload Custom CSV (optional)", type=["csv"])
 df = pd.read_csv(uploaded) if uploaded else load_data()
+dataset_label = uploaded.name if uploaded else "Decent Work Statistics Dataset (Built-in)"
+
+st.markdown(
+    f"""
+    <div class="dashboard-header">
+        <h1>📊 Decent Work Statistics Analytics Suite</h1>
+        <div class="subtitle">Interactive Descriptive, Predictive &amp; Classification Modeling Dashboard</div>
+        <div class="dataset-name-box">🗂️ Dataset: {dataset_label}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "📈 Descriptive Analytics",
@@ -222,8 +311,16 @@ with tab2:
     traj_df["Predicted_Wage"] = reg.predict(traj_df)
 
     fig_reg, ax_reg = plt.subplots(figsize=(8, 3.8))
-    ax_reg.plot(traj_df["Year"], traj_df["Predicted_Wage"], lw=2, label=f"Predicted Wage (Region {in_reg}, {in_hrs:.1f} hrs/wk)")
-    ax_reg.scatter([in_yr], [pred_wage], zorder=5, label=f"Selected Year {in_yr}: ₱{pred_wage:,.0f}")
+    fig_reg.patch.set_facecolor(SURFACE_COLOR)
+    ax_reg.set_facecolor("#F8FAFC")
+    ax_reg.plot(
+        traj_df["Year"],
+        traj_df["Predicted_Wage"],
+        lw=2,
+        color=TEAL_ACCENT,
+        label=f"Predicted Wage (Region {in_reg}, {in_hrs:.1f} hrs/wk)",
+    )
+    ax_reg.scatter([in_yr], [pred_wage], zorder=5, color=SLATE_DARK, label=f"Selected Year {in_yr}: ₱{pred_wage:,.0f}")
     ax_reg.set_xlabel("Year")
     ax_reg.set_ylabel("Monthly Wage (₱)")
     ax_reg.set_title("Linear Regression Wage Forecast")
@@ -254,6 +351,7 @@ with tab3:
     selected_model = st.selectbox("Select Model for Confusion Matrix", list(predictions_store.keys()), key="cm_model")
     cm = confusion_matrix(y_test_cls, predictions_store[selected_model], labels=[0, 1])
     fig_cm, ax_cm = plt.subplots(figsize=(5.5, 4))
+    fig_cm.patch.set_facecolor(SURFACE_COLOR)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Standard Wage (0)", "High Wage (1)"])
     disp.plot(ax=ax_cm, cmap="Blues", colorbar=False)
     ax_cm.set_title(f"Confusion Matrix — {selected_model}")
@@ -294,9 +392,18 @@ with tab4:
             st.info("Select at least one model above to view its ROC curve.")
         else:
             fig_roc, ax_roc = plt.subplots(figsize=(7.5, 4.8))
-            for name in selected_roc_models:
+            fig_roc.patch.set_facecolor(SURFACE_COLOR)
+            ax_roc.set_facecolor("#F8FAFC")
+            roc_colors = [TEAL_ACCENT, SLATE_DARK, "#2563EB", "#D97706", "#7C3AED"]
+            for idx, name in enumerate(selected_roc_models):
                 fpr, tpr, auc_val = roc_data[name]
-                ax_roc.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {auc_val:.3f})")
+                ax_roc.plot(
+                    fpr,
+                    tpr,
+                    lw=2,
+                    color=roc_colors[idx % len(roc_colors)],
+                    label=f"{name} (AUC = {auc_val:.3f})",
+                )
             ax_roc.plot([0, 1], [0, 1], linestyle="--", color="gray", lw=1.2, label="Random Guess (AUC = 0.500)")
             ax_roc.set_xlabel("False Positive Rate (1 - Specificity)")
             ax_roc.set_ylabel("True Positive Rate (Sensitivity)")
