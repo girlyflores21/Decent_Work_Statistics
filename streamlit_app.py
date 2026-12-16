@@ -27,17 +27,17 @@ st.set_page_config(page_title="Decent Work Statistics Analytics", layout="wide")
 st.markdown(
     """
     <style>
-        .dataset-badge {
+        .dataset-name-bg {
             display: inline-block;
             background-color: #FFF1F2;
             color: #BE123C;
             border: 1px solid #FECDD3;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 0.88rem;
+            padding: 5px 14px;
+            border-radius: 8px;
+            font-size: 0.95rem;
             font-weight: 600;
             margin-top: 4px;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
         }
     </style>
     """,
@@ -139,10 +139,10 @@ def run_classification_benchmark(dataframe, threshold):
 
 uploaded = st.sidebar.file_uploader("Upload Custom CSV (optional)", type=["csv"])
 df = pd.read_csv(uploaded) if uploaded else load_data()
-dataset_name = uploaded.name if uploaded else "Decent Work Statistics Dataset"
+dataset_name = uploaded.name if uploaded else "Decent Work Statistics"
 
 st.markdown(
-    f'<div class="dataset-badge">Dataset: {dataset_name}</div>',
+    f'<div class="dataset-name-bg">{dataset_name}</div>',
     unsafe_allow_html=True,
 )
 
